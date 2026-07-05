@@ -1,0 +1,47 @@
+amcl:
+  ros__parameters:
+    use_sim_time: false
+    # 启动时自动设置初始位姿（建图起点 = map 坐标系原点）
+    set_initial_pose: true
+    initial_pose:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+      yaw: 0.0
+    alpha1: 0.2      # 旋转-旋转噪声（增大，适应打滑）
+    alpha2: 0.2      # 平移-旋转噪声
+    alpha3: 0.2      # 平移-平移噪声
+    alpha4: 0.2      # 旋转-平移噪声
+    alpha5: 0.2      # 转向噪声（差速车重要）
+    base_frame_id: "rot_center_link"
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+    do_beamskip: false
+    global_frame_id: "map"
+    lambda_short: 0.1
+    laser_likelihood_max_dist: 2.0
+    laser_max_range: 20.0
+    laser_min_range: 0.25
+    laser_model_type: "likelihood_field"
+    max_beams: 60
+    max_particles: 2000
+    min_particles: 1000
+    odom_frame_id: "odom"
+    pf_err: 0.05
+    pf_z: 0.99
+    recovery_alpha_fast: 0.0
+    recovery_alpha_slow: 0.0
+    resample_interval: 1
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    save_pose_rate: 0.5
+    sigma_hit: 0.25 
+    tf_broadcast: true
+    transform_tolerance: 1.0
+    update_min_a: 0.08         # 降低，旋转 4.6° 就更新（原 0.15 = 8.6°）
+    update_min_d: 0.05         # 降低，移动 5cm 就更新（原 0.15 = 15cm）
+    z_hit: 0.6                          
+    z_rand: 0.4                         
+    z_max: 0.05
+    z_short: 0.05
+    scan_topic: /scan

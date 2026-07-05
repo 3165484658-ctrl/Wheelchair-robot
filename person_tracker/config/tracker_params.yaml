@@ -1,0 +1,126 @@
+# ============================================================
+# person_tracker 参数配置
+# ============================================================
+
+# ----- 相机节点 -----
+camera_node:
+  ros__parameters:
+    video_device: "/dev/tracker_cam"    # 相机设备路径，用 udev 符号链接固定设备号，避免串号
+    image_topic: "/camera/image_raw"  # 发布的图像话题
+    frame_id: "camera_link"        # TF 坐标系名
+    width: 640                     # 图像宽度 (px)
+    height: 480                    # 图像高度 (px)
+    fps: 30.0                      # 采集帧率
+
+# ----- RKNN YOLOv8 检测器 -----
+rknn_detector_node:
+  ros__parameters:
+    model_path: "/home/ztl/ros2_ws/src/person_follow/model/yolov8.rknn"  # RKNN 模型路径
+    image_topic: "/camera/image_raw"      # 订阅的图像话题
+    detections_topic: "/person_detections" # 发布的检测结果话题
+    confidence_threshold: 0.45    # 置信度阈值，低于此值的检测被过滤
+    nms_threshold: 0.45           # NMS 重叠阈值，用于去重
+    max_detections: 10            # 单帧最大检测数量
+    person_only: true             # 只检测人（class_id=0）
+    input_nhwc: true              # 模型输入格式：true=NHWC, false=NCHW
+    person_height_m: 1.65         # 假设人身高 (m)，用于估算距离
+    focal_length: 500.0           # 相机焦距 (px)，用于距离估算
+
+# ----- 人脸验证过滤器 -----
+# 位于 YOLO 检测和 person_lock 之间，通过人脸比对确认身份
+# 为每个检测人员分配稳定ID，验证通过后只放行目标人物，解决多人跳变问题
+# 启动时需加 enable_face_verify:=true
+face_verify_node:
+  ros__parameters:
+    image_topic: "/camera/image_raw"       # 订阅的图像话题（用于裁剪人脸）
+    detections_topic: "/person_detections"  # 订阅的 YOLO 检测结果
+    verified_topic: "/verified_detections"  # 发布的验证后检测结果
+    model_name: "buffalo_sc"       # InsightFace 模型名称
+    similarity_threshold: 0.2      # 人脸余弦相似度阈值，越高越严格 (0.5~0.7 推荐)
+    bbox_padding: 0.1             # 裁剪人脸时 bbox 扩展比例，防止裁太紧
+    verify_interval: 4.0          # 验证间隔 (s)，避免每帧都跑 InsightFace
+    id_iou_threshold: 0.25        # 人员ID分配的 IoU 阈值，跨帧匹配同一个人
+    id_max_lost_frames: 5         # 人员ID短暂丢失容忍帧数，超过则删除该ID
+    tracking_max_lost_frames: 25  # 锁定跟踪时连续丢失帧数，超过则回到 VERIFYING
+    embedding_path: ""  # 人脸特征向量保存路径，留空则默认 ~/ros2_ws/src/person_tracker/config/face_embeddings.npy
+
+# ----- 人体锁定跟踪 -----
+# 从检测结果中锁定一个目标，通过 IoU 逐帧跟踪
+person_lock_node:
+  ros__parameters:
+    detections_topic: "/verified_detections"  # 订阅话题（开启人脸验证时用 /verified_detections，否则用 /person_detections）
+    tracked_topic: "/tracked_person"          # 发布的锁定目标话题
+    iou_threshold: 0.2           # IoU 匹配阈值，低于此值认为目标不匹配
+    max_lost_frames: 25           # 连续多少帧未匹配到则判定目标丢失
+    smoothing_alpha: 0.5          # EMA 平滑系数 (0~1)，越大跟踪越灵敏，越小越平滑
+    lock_strategy: "largest"      # 初始锁定策略：largest=最大框 | closest=最近 | center=最靠近画面中心
+
+# ----- 相机-雷达融合（可选）-----
+# 启动时需加 enable_fusion:=true，适合空旷场景
+# 室内复杂环境建议关闭
+fusion_tracker_node:
+  ros__parameters:
+    tracked_topic: "/tracked_person"  # 订阅的相机跟踪结果
+    scan_topic: "/scan"               # 订阅的雷达数据话题
+    fused_topic: "/fused_target"      # 发布的融合跟踪结果
+
+    # 相机参数（需与 rknn_detector_node 一致）
+    image_width: 640
+    focal_length: 500.0
+    camera_lidar_yaw_offset: 0.0      # 相机与雷达的航向角偏差 (rad)
+
+    # 点云分簇
+    cluster_gap: 0.15                 # 相邻点距离超过此值则分为不同簇 (m)
+    cluster_min_pts: 3                # 簇最少点数，少于此值丢弃
+    cluster_max_width: 0.8            # 簇宽度上限，超过则排除（如墙壁）(m)
+    scan_range_min: 0.2               # 雷达有效最近距离 (m)
+    scan_range_max: 5.0               # 雷达有效最远距离 (m)
+
+    # 相机→雷达关联
+    assoc_angle_tol: 0.36             # 角度容差 ~15° (rad)
+    assoc_dist_tol: 0.8               # 距离容差 (m)
+
+    # Kalman Filter 参数
+    kf_process_noise: 1.0             # 过程噪声 (m²/s⁴)，越大越信任观测
+    kf_measurement_noise: 0.05        # 测量噪声 (m²)，越小越信任雷达
+    kf_mahal_gate: 9.21               # 马氏距离门限 (chi² 2DOF 99%)
+
+    # 簇跨帧跟踪
+    track_max_miss: 15                # 连续丢失多少帧才宣布丢失
+    track_width_penalty: 2.0          # 宽度差异惩罚权重
+
+    # 多帧确认
+    confirm_min_hits: 6               # 确认所需最少命中帧数
+    confirm_window: 15                # 确认窗口大小（10Hz ≈ 1.5秒）
+
+    # 恢复旋转
+    recovery_timeout: 5.0             # 恢复最长持续时间 (s)
+    target_distance: 1.5              # 目标距离，与 follow_cmd_node 一致
+
+# ----- 可视化节点 -----
+tracker_vis_node:
+  ros__parameters:
+    image_topic: "/camera/image_raw"       # 订阅的原始图像
+    detections_topic: "/person_detections"  # 订阅的原始检测（灰色框）
+    tracked_topic: "/tracked_person"        # 订阅的锁定目标（绿色框）
+    fused_topic: "/fused_target"            # 订阅的融合结果（橙色竖线表示雷达恢复）
+    vis_topic: "/tracker_vis/image"         # 发布的可视化图像话题
+    show_window: true                       # 是否弹出 OpenCV 窗口显示
+    window_name: "Person Tracker"           # 窗口标题
+
+# ----- 跟随控制节点 -----
+# 启动时需加 enable_follow:=true
+follow_cmd_node:
+  ros__parameters:
+    tracked_topic: "/tracked_person"   # 订阅话题（纯相机模式用 /tracked_person，雷达融合模式改为 /fused_target）
+    raw_detections_topic: "/person_detections"  # 订阅原始 YOLO 检测（恢复旋转时判断是否有人，有人则暂停旋转等验证）
+    cmd_vel_topic: "/cmd_vel"          # 发布的速度控制话题
+    image_width: 640                   # 图像宽度，用于计算目标偏移
+    max_linear_vel: 0.25               # 最大前进速度 (m/s)
+    max_angular_vel: 0.5               # 最大旋转速度 (rad/s)
+    target_distance: 1.8               # 目标跟随距离 (m)，保持此距离
+    distance_deadzone: 0.3             # 距离死区 (m)，误差在此范围内不前后移动
+    center_deadzone: 40                # 画面中心死区 (px)，目标在此范围内不旋转
+    lost_timeout_sec: 2.5              # 目标消失多久后判定为丢失 (s)
+    recovery_duration: 2.0             # 丢失后朝最后方向旋转的持续时间 (s)
+    recovery_angular_vel: 0.3          # 恢复旋转角速度 (rad/s)

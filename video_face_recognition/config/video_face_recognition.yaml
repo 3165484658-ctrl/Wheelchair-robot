@@ -1,0 +1,10 @@
+/face_align:
+  ros__parameters:
+    target_x: 0.0
+    target_y: 0.0
+    target_yaw_deg: 0.0
+    extra_rotate_deg: 180.0
+    target_id: "1"
+    tolerance: 0.5
+    camera: "/dev/tracker_cam"
+    show_window: true

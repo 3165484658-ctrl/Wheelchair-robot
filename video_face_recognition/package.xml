@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>video_face_recognition</name>
+  <version>0.1.0</version>
+  <description>Video-based face recognition using dlib for robot alignment</description>
+  <maintainer email="ztl@todo.todo">ztl</maintainer>
+  <license>Apache-2.0</license>
+
+  <depend>rclpy</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>nav2_msgs</depend>
+  <depend>cv_bridge</depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*.pyo
+*.egg-info/
+*.egg
+
+# ROS2 build / install / log
+build/
+install/
+log/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Models & large data (人脸模型太大，不上传)
+*.pkl
+*.onnx
+*.rknn
+*.pth
+*.pt
+
+# Archives (压缩包不上传)
+*.zip
+*.tar.gz
+*.rar
+
+# Temp
+*.tmp
+*~

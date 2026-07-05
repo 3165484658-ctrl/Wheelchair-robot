@@ -1,0 +1,4 @@
+# 固定跟踪摄像头设备号
+# 1080P USB Camera (vendor=2bdf, product=0289, serial=44434000_P030C01_SN0002)
+# 无论 /dev/videoN 编号怎么变，/dev/tracker_cam 永远指向这个摄像头
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="2bdf", ATTRS{idProduct}=="0289", SYMLINK+="tracker_cam"

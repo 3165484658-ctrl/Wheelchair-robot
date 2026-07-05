@@ -1,0 +1,58 @@
+opencv_camera_node:
+  ros__parameters:
+    video_device: 1        # video1，Linux 上即 /dev/video1
+    image_topic: "/camera/image_raw"
+    frame_id: "camera_link"
+    width: 640
+    height: 480
+    fps: 30.0
+
+# 检测器：person_detector_node(HOG) 或 person_detector_rknn_node(YOLOv8+NPU)
+person_detector_node:
+  ros__parameters:
+    image_topic: "/camera/image_raw"
+    detections_topic: "/person_detections"
+    confidence_threshold: 0.5
+    person_height_m: 1.65
+    focal_length: 500.0
+
+person_detector_rknn_node:
+  ros__parameters:
+    # 仅支持 YOLOv8！RFB/RetinaFace 等其他模型会报错
+    # 运行 scripts/download_yolov8_rknn.sh 下载后，改为实际路径
+    model_path: "/home/ztl/ros2_ws/src/person_follow/model/yolov8.rknn"
+    image_topic: "/camera/image_raw"
+    detections_topic: "/person_detections"
+    confidence_threshold: 0.5   # 提高可减少误检和重叠框
+    nms_threshold: 0.35         # 降低可合并更多重叠框
+    max_detections: 10          # 最多输出框数
+    smoothing_alpha: 0.4        # 框位置 EMA 平滑，0=关闭，0.3~0.5 减少抖动
+    # 框在对角线上时依次尝试：swap_xy_output: true / swap_box_xy: true
+    swap_box_xy: false           # DFL 输出 [y,x,y,x] 时设为 true
+    swap_xy_output: true         # 框在对角线上时设为 true，交换 x/y 后再还原坐标
+    debug_all_classes: true      # true=发布全部 80 类调试；正常跟人时改 false
+    person_height_m: 1.65
+    focal_length: 500.0         # 若相机分辨率非 640x480，需按比例调整
+
+follow_controller_node:
+  ros__parameters:
+    detections_topic: "/person_detections"
+    costmap_topic: "/local_costmap/costmap"
+    cmd_vel_topic: "/cmd_vel"
+    image_width: 640
+    image_height: 480
+    max_linear_vel: 0.2
+    max_angular_vel: 0.5
+    target_distance: 1.5
+    center_deadzone: 40
+    lost_timeout: 0.5
+    costmap_obstacle_threshold: 80
+    obstacle_check_distance: 0.6
+
+detection_vis_node:
+  ros__parameters:
+    image_topic: "/camera/image_raw"
+    detections_topic: "/person_detections"
+    vis_topic: "/detection_vis/image"
+    max_boxes: 50              # debug 全类时调大；正常跟人时 1
+    show_class_name: true      # debug 时显示类别名
